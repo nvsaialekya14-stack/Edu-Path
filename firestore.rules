@@ -1,0 +1,171 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened reusable primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation Blueprint: StudentProfile (/users/{userId})
+    function isValidStudentProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+        data.university is string && data.university.size() >= 1 && data.university.size() <= 120 &&
+        data.major is string && data.major.size() >= 1 && data.major.size() <= 100 &&
+        data.academicYear is string && data.academicYear.size() >= 1 && data.academicYear.size() <= 40 &&
+        data.gpa is number && data.gpa >= 0.0 && data.gpa <= 4.0 &&
+        data.attendancePercent is int && data.attendancePercent >= 0 && data.attendancePercent <= 100 &&
+        data.creditsCompleted is int && data.creditsCompleted >= 0 && data.creditsCompleted <= 250 &&
+        data.creditsTotal is int && data.creditsTotal >= 1 && data.creditsTotal <= 250 &&
+        (!('careerGoal' in data) || (data.careerGoal is string && data.careerGoal.size() <= 120)) &&
+        data.skills is list && data.skills.size() <= 20 &&
+        (data.skills.size() == 0 || data.skills[0] is string) &&
+        data.semesterGpas is list && data.semesterGpas.size() <= 12 &&
+        (data.semesterGpas.size() == 0 || data.semesterGpas[0] is number) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Validation Blueprint: ManagedStudent (/users/{userId}/students/{studentId})
+    function isValidManagedStudent(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.studentCode is string && data.studentCode.size() >= 1 && data.studentCode.size() <= 30 &&
+        data.department is string && data.department.size() >= 1 && data.department.size() <= 80 &&
+        data.yearLevel is string && data.yearLevel.size() >= 1 && data.yearLevel.size() <= 40 &&
+        data.gpa is number && data.gpa >= 0.0 && data.gpa <= 4.0 &&
+        data.attendance is int && data.attendance >= 0 && data.attendance <= 100 &&
+        data.status in ['EXCELLING', 'ON_TRACK', 'AT_RISK'] &&
+        (!('advisorNotes' in data) || (data.advisorNotes is string && data.advisorNotes.size() <= 400)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Validation Blueprint: AiReport (/users/{userId}/ai_reports/{reportId})
+    function isValidAiReport(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.moduleType in ['ADMISSION', 'PERFORMANCE', 'CAREER', 'RESUME', 'LEARNING_PATH', 'INTERVIEW'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 12000 &&
+        data.score is int && data.score >= 0 && data.score <= 100 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'fullName', 'university', 'major', 'academicYear',
+          'gpa', 'attendancePercent', 'creditsCompleted', 'creditsTotal',
+          'skills', 'semesterGpas', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'fullName', 'email', 'university', 'major', 'academicYear',
+          'gpa', 'attendancePercent', 'creditsCompleted', 'creditsTotal',
+          'careerGoal', 'skills', 'semesterGpas', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidStudentProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidStudentProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'email', 'university', 'major', 'academicYear',
+          'gpa', 'attendancePercent', 'creditsCompleted', 'creditsTotal',
+          'careerGoal', 'skills', 'semesterGpas', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Subcollection: Smart Student Management cohort
+      match /students/{studentId} {
+        allow get: if isOwner(userId) && isValidId(studentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(studentId) &&
+          incoming().keys().hasAll([
+            'userId', 'name', 'studentCode', 'department', 'yearLevel',
+            'gpa', 'attendance', 'status', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'name', 'studentCode', 'department', 'yearLevel',
+            'gpa', 'attendance', 'status', 'advisorNotes', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidManagedStudent(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(studentId) &&
+          isValidManagedStudent(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'studentCode', 'department', 'yearLevel',
+            'gpa', 'attendance', 'status', 'advisorNotes', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(studentId);
+      }
+
+      // Subcollection: Saved Gemini AI Reports
+      match /ai_reports/{reportId} {
+        allow get: if isOwner(userId) && isValidId(reportId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(reportId) &&
+          incoming().keys().hasAll([
+            'userId', 'moduleType', 'title', 'summary', 'content',
+            'score', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'moduleType', 'title', 'summary', 'content',
+            'score', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidAiReport(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(reportId) &&
+          isValidAiReport(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().moduleType == existing().moduleType &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'summary', 'content', 'score', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(reportId);
+      }
+    }
+  }
+}

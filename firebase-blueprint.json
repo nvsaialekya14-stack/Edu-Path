@@ -1,0 +1,226 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Authenticated college student's academic profile and semester GPA history.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID matching the document ID."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Student full name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Student email address."
+        },
+        "university": {
+          "type": "string",
+          "description": "University or college name."
+        },
+        "major": {
+          "type": "string",
+          "description": "Academic major or degree program."
+        },
+        "academicYear": {
+          "type": "string",
+          "description": "Current year level (e.g., Junior (Year 3))."
+        },
+        "gpa": {
+          "type": "number",
+          "description": "Current cumulative GPA on a 0.0 to 4.0 scale."
+        },
+        "attendancePercent": {
+          "type": "integer",
+          "description": "Overall attendance percentage from 0 to 100."
+        },
+        "creditsCompleted": {
+          "type": "integer",
+          "description": "Credits earned so far."
+        },
+        "creditsTotal": {
+          "type": "integer",
+          "description": "Total credits required for graduation."
+        },
+        "careerGoal": {
+          "type": "string",
+          "description": "Target career path or role."
+        },
+        "skills": {
+          "type": "array",
+          "description": "Bounded list (max 20) of student skills."
+        },
+        "semesterGpas": {
+          "type": "array",
+          "description": "Bounded list (max 12) of semester GPA numbers."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "fullName",
+        "university",
+        "major",
+        "academicYear",
+        "gpa",
+        "attendancePercent",
+        "creditsCompleted",
+        "creditsTotal",
+        "skills",
+        "semesterGpas",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ManagedStudent": {
+      "title": "ManagedStudent",
+      "description": "Student record managed in the Smart Student Management module.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Student full name."
+        },
+        "studentCode": {
+          "type": "string",
+          "description": "Campus student identifier code."
+        },
+        "department": {
+          "type": "string",
+          "description": "Academic department or major."
+        },
+        "yearLevel": {
+          "type": "string",
+          "description": "Academic standing (Freshman, Sophomore, Junior, Senior, Graduate)."
+        },
+        "gpa": {
+          "type": "number",
+          "description": "Cumulative GPA (0.0 to 4.0)."
+        },
+        "attendance": {
+          "type": "integer",
+          "description": "Attendance percentage (0 to 100)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["EXCELLING", "ON_TRACK", "AT_RISK"],
+          "description": "Academic standing classification."
+        },
+        "advisorNotes": {
+          "type": "string",
+          "description": "Optional advising or mentoring notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "studentCode",
+        "department",
+        "yearLevel",
+        "gpa",
+        "attendance",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AiReport": {
+      "title": "AiReport",
+      "description": "Saved Gemini AI output from one of the EduPath AI modules.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "moduleType": {
+          "type": "string",
+          "enum": ["ADMISSION", "PERFORMANCE", "CAREER", "RESUME", "LEARNING_PATH", "INTERVIEW"],
+          "description": "Originating EduPath AI module."
+        },
+        "title": {
+          "type": "string",
+          "description": "Report title."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Short report summary."
+        },
+        "content": {
+          "type": "string",
+          "description": "Full structured/markdown AI output text."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Numeric confidence, match, or ATS score (0 to 100)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "moduleType",
+        "title",
+        "summary",
+        "content",
+        "score",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/StudentProfile"
+      },
+      "description": "Authenticated student's profile and academic progress metrics."
+    },
+    "/users/{userId}/students/{studentId}": {
+      "schema": {
+        "$ref": "#/entities/ManagedStudent"
+      },
+      "description": "User-scoped Smart Student Management cohort records."
+    },
+    "/users/{userId}/ai_reports/{reportId}": {
+      "schema": {
+        "$ref": "#/entities/AiReport"
+      },
+      "description": "User-scoped saved Gemini AI reports across all EduPath AI modules."
+    }
+  }
+}

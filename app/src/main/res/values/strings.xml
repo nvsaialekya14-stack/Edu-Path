@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">EduPath AI</string>
+    <string name="app_tagline">Education &amp; Career Intelligence Platform</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="cd_open_menu">Open navigation sidebar</string>
+    <string name="cd_back_dashboard">Return to dashboard</string>
+    <string name="cd_welcome_hero">EduPath AI academic pathway illustration</string>
+    <string name="cd_student_avatar">Student profile avatar</string>
+    <string name="cd_add_student">Add new student</string>
+    <string name="cd_delete_item">Delete item</string>
+    <string name="cd_edit_item">Edit item</string>
+    <string name="cd_save_report">Save report to cloud</string>
+    <string name="cd_send_message">Send interview response</string>
+</resources>
